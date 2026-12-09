@@ -329,11 +329,32 @@ export const frame = css`
   .more b {
     display: block;
   }
+  .layout {
+    display: flex;
+    flex: 1;
+    gap: 16px;
+    min-height: 0;
+  }
+  /* The tabs as a sidebar; on a narrow element they are a row above the body again. */
   .bar {
     display: flex;
     flex: none;
-    gap: 4px;
-    margin-bottom: 12px;
+    flex-direction: column;
+    gap: 2px;
+    width: 200px;
+    max-height: 100%;
+    padding: 8px;
+    overflow-y: auto;
+    align-self: flex-start;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
   }
   .banner {
     flex: none;
@@ -403,14 +424,56 @@ export const frame = css`
     color: var(--text);
   }
   .tab {
-    padding: 6px 14px;
-    color: var(--text-muted);
-    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px;
+    text-align: left;
+    color: var(--text);
     border-radius: calc(var(--radius) - 2px);
   }
+  .tab svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--text-muted);
+  }
+  .tab:hover {
+    background: var(--surface-alt);
+  }
   .tab[aria-selected='true'] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--on-accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+  }
+  .tab[aria-selected='true'] svg {
+    color: var(--accent);
+  }
+  @container (max-width: 640px) {
+    .layout {
+      flex-direction: column;
+      gap: 12px;
+    }
+    .bar {
+      flex-direction: row;
+      flex-wrap: wrap;
+      width: auto;
+      padding: 0;
+      gap: 4px;
+      align-self: stretch;
+      border: none;
+    }
+    .tab {
+      padding: 6px 14px;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .tab svg {
+      display: none;
+    }
+    .tab[aria-selected='true'] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+    }
   }
 `;
