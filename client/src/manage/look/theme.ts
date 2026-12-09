@@ -115,8 +115,11 @@ export const base = css`
     gap: 8px;
   }
   .row {
-    padding: 6px 0;
-    border-bottom: 1px solid var(--border);
+    padding: 8px 10px;
+    border-radius: calc(var(--radius) - 2px);
+  }
+  .row:hover {
+    background: var(--surface-alt);
   }
   .actions,
   .chips {
@@ -130,9 +133,9 @@ export const base = css`
   }
   .chip {
     font-size: 12px;
-    padding: 2px 8px;
+    padding: 3px 10px;
     border: 1px solid var(--border);
-    border-radius: calc(var(--radius) - 2px);
+    border-radius: 999px;
     color: var(--text-muted);
   }
   .chip.held {
@@ -144,12 +147,15 @@ export const base = css`
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 3px 10px;
-    font-size: 12px;
+    padding: 4px 10px;
+    font-size: 13px;
     line-height: 1.4;
-    color: var(--accent);
-    border: 1px solid var(--border);
+    color: var(--text-muted);
     border-radius: calc(var(--radius) - 2px);
+  }
+  .link:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-alt);
   }
   .row + .link,
   .empty + .link {
@@ -157,20 +163,24 @@ export const base = css`
   }
   .goto {
     padding: 0;
-    color: var(--accent);
+    font-weight: 500;
+    color: var(--text);
     text-align: left;
+  }
+  .goto:hover {
+    color: var(--accent);
     text-decoration: underline;
     text-underline-offset: 3px;
-    text-decoration-thickness: 1px;
   }
   .link.icon {
-    padding: 3px 7px;
+    padding: 5px 7px;
   }
   .danger {
     color: var(--danger);
   }
-  .link.danger {
-    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  .link.danger:hover:not(:disabled) {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
   }
   .section {
     display: flex;

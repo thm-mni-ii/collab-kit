@@ -62,9 +62,12 @@ export class CkAccessCard extends LitElement {
         margin: 8px 0;
       }
       .chip[aria-pressed='true'] {
-        background: var(--accent);
+        background: color-mix(in srgb, var(--accent) 18%, transparent);
         border-color: var(--accent);
-        color: var(--on-accent);
+        color: var(--text);
+      }
+      .chip[aria-pressed='true']::before {
+        content: '\2713 ';
       }
       .shown {
         display: flex;

@@ -190,7 +190,9 @@ export class CkRoomDetail extends LitElement {
                 <select aria-label=${t.giveAccess}>
                   ${without.map((group) => html`<option value=${group._id}>${group.name}</option>`)}
                 </select>
-                <button class="button" type="submit" ?disabled=${this.busy}>${t.giveAccess}</button>
+                <button class="button primary" type="submit" ?disabled=${this.busy}>
+                  ${t.giveAccess}
+                </button>
               </form>`
       }
     `;
