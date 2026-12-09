@@ -18,6 +18,7 @@ import type {
   Workpiece,
 } from '../api.ts';
 import type { Texts } from './look/texts.ts';
+import { startView, type TableView } from './rows.ts';
 
 /** The six rights in the order CK names them. */
 export const RIGHTS: readonly Right[] = ['see', 'speak', 'edit', 'plan', 'decide', 'manage'];
@@ -60,10 +61,10 @@ export interface Use {
   readonly activity: readonly Activity[];
 }
 
-/** A workpiece in the list, and whether it stands under its source as a fork. */
-export interface Entry {
-  readonly workpiece: Workpiece;
-  readonly fork: boolean;
+/** One step of the way through the details: the tab and the id that was opened. */
+export interface Step {
+  readonly tab: Tab;
+  readonly id: string;
 }
 
 /** Everything the element shows. */
@@ -82,7 +83,12 @@ export interface State {
   readonly names: Readonly<Record<string, string>>;
   /** Whether the person holds manage everywhere, which creating a room or a group takes. */
   readonly mayCreate: boolean;
+  /** What is open per tab: the id of the room, group, workpiece or entry shown instead of the table. */
   readonly selected: Readonly<Record<Tab, string | undefined>>;
+  /** The way taken through the details, so Back leads to the entry before; empty at a table. */
+  readonly trail: readonly Step[];
+  /** What the person asked of the table of each tab. */
+  readonly view: Readonly<Record<Tab, TableView>>;
   readonly detail: Detail | undefined;
   readonly use: Use | undefined;
   readonly form: Form | undefined;
@@ -106,6 +112,13 @@ const EMPTY: State = {
   names: {},
   mayCreate: false,
   selected: { rooms: undefined, groups: undefined, workpieces: undefined, archive: undefined },
+  trail: [],
+  view: {
+    rooms: startView('rooms'),
+    groups: startView('groups'),
+    workpieces: startView('workpieces'),
+    archive: startView('archive'),
+  },
   detail: undefined,
   use: undefined,
   form: undefined,
@@ -191,7 +204,7 @@ export class Store {
       const shown = this.shownTabs();
       this.set({ tab: shown.includes(this.state.tab) ? this.state.tab : (shown[0] ?? 'rooms') });
       this.takeNames(...groups);
-      await this.select(this.keptOrFirst(this.state.tab));
+      await this.select(this.kept(this.state.tab));
       await this.fit();
     });
   }
@@ -230,7 +243,8 @@ export class Store {
 
   async show(tab: Tab): Promise<void> {
     this.set({ tab, extra: undefined, form: undefined, failure: undefined, saved: undefined });
-    await this.select(this.keptOrFirst(tab));
+    // A tab shows its table; what was open there before is not brought back.
+    await this.select(undefined);
   }
 
   /** Shows the slot of a tab of the tool; the own tab stays as it was, for going back. */
@@ -238,14 +252,107 @@ export class Store {
     this.set({ extra: id, form: undefined, failure: undefined, saved: undefined });
   }
 
-  /** Shows this room, group or workpiece of the tab, with what holds there. */
+  /** Opens this room, group, workpiece or entry of the tab and starts a new trail; none shows the table. */
   async select(id: string | undefined): Promise<void> {
+    const { tab } = this.state;
+    this.set({ trail: id === undefined ? [] : [{ tab, id }] });
+    await this.open(tab, id);
+  }
+
+  /** Shows this one of this tab, with what holds there. */
+  private async open(tab: Tab, id: string | undefined): Promise<void> {
     this.set({
-      selected: { ...this.state.selected, [this.state.tab]: id },
+      tab,
+      selected: { ...this.state.selected, [tab]: id },
       form: undefined,
       saved: undefined,
     });
-    await (this.state.tab === 'workpieces' ? this.loadUse() : this.loadDetail());
+    await (tab === 'workpieces' ? this.loadUse() : this.loadDetail());
+  }
+
+  /** Whether the person has this room, group or workpiece, so it can be opened. */
+  knows(ref: Reference): boolean {
+    const { rooms, groups, workpieces } = this.state;
+    return ref.kind === 'room'
+      ? rooms.some((room) => room._id === ref.id)
+      : ref.kind === 'group'
+        ? groups.some((group) => group._id === ref.id)
+        : ref.kind === 'workpiece' && workpieces.has(ref.id);
+  }
+
+  /** Opens another room, group or workpiece from a detail, on the tab it belongs to, and adds it to the trail. */
+  async goto(ref: Reference): Promise<void> {
+    if (!this.knows(ref)) {
+      return;
+    }
+    const tab: Tab = ref.kind === 'room' ? 'rooms' : ref.kind === 'group' ? 'groups' : 'workpieces';
+    const { trail } = this.state;
+    if (trail.at(-1)?.id === ref.id) {
+      return;
+    }
+    this.set({ extra: undefined, trail: [...trail, { tab, id: ref.id }] });
+    await this.open(tab, ref.id);
+  }
+
+  /** One step back along the trail; from the first step it is the table of its tab. */
+  async back(): Promise<void> {
+    await this.follow(this.state.trail.slice(0, -1));
+  }
+
+  /** Back to an earlier step of the trail, and the steps after it are dropped. */
+  async jump(index: number): Promise<void> {
+    await this.follow(this.state.trail.slice(0, index + 1));
+  }
+
+  /** Takes this trail and shows its last step, or the table of the tab shown if it is empty. */
+  private async follow(trail: readonly Step[]): Promise<void> {
+    this.set({ trail });
+    const last = trail.at(-1);
+    await (last === undefined
+      ? this.open(this.state.tab, undefined)
+      : this.open(last.tab, last.id));
+  }
+
+  /** The name of a step of the trail. */
+  titleOf(step: Step): string {
+    const { rooms, groups, workpieces, archived } = this.state;
+    return (
+      (step.tab === 'rooms'
+        ? rooms.find((room) => room._id === step.id)?.name
+        : step.tab === 'groups'
+          ? groups.find((group) => group._id === step.id)?.name
+          : step.tab === 'workpieces'
+            ? workpieces.get(step.id)?.name
+            : archived.find((entry) => entry._id === step.id)?.name) ?? step.id
+    );
+  }
+
+  /** Changes what was asked of the table of the shown tab. */
+  private setView(change: Partial<TableView>): void {
+    const { tab, view } = this.state;
+    this.set({ view: { ...view, [tab]: { ...view[tab], ...change } } });
+  }
+
+  /** Searches the shown table. */
+  search(query: string): void {
+    this.setView({ query });
+  }
+
+  /** Sorts the shown table by this column, or turns the order round if it already is. */
+  sortBy(key: string): void {
+    const { sort } = this.state.view[this.state.tab];
+    this.setView({ sort: { key, dir: sort.key === key && sort.dir === 1 ? -1 : 1 } });
+  }
+
+  /** Narrows the shown table to this option of a column; none takes the filter away. */
+  filterBy(key: string, id: string | undefined): void {
+    const { [key]: _gone, ...rest } = this.state.view[this.state.tab].filters;
+    this.setView({ filters: id === undefined ? rest : { ...rest, [key]: id } });
+  }
+
+  /** Takes away the search and the filters of the shown table; the sorting stays. */
+  resetView(): void {
+    this.setView({ query: '', filters: {} });
   }
 
   room(): Named<Room> | undefined {
@@ -263,24 +370,6 @@ export class Store {
 
   archiveEntry(): ArchiveEntry | undefined {
     return this.state.archived.find((entry) => entry._id === this.state.selected.archive);
-  }
-
-  /** Every workpiece by name, each fork under its source where the source is known. */
-  entries(): Entry[] {
-    const all = byName([...this.state.workpieces.values()]);
-    const sourceOf = (workpiece: Workpiece) =>
-      workpiece.forkOf !== undefined && this.state.workpieces.has(workpiece.forkOf.id)
-        ? workpiece.forkOf.id
-        : undefined;
-
-    // A fork of a fork stands under that fork, so none is lost.
-    const under = (id: string | undefined): Entry[] =>
-      all
-        .filter((workpiece) => sourceOf(workpiece) === id)
-        .flatMap((workpiece) =>
-          [{ workpiece, fork: id !== undefined }].concat(under(workpiece._id)),
-        );
-    return under(undefined);
   }
 
   /** The rooms this workpiece lies in. */
@@ -477,7 +566,7 @@ export class Store {
         archived: this.state.archived.filter((entry) => entry._id !== id),
         form: undefined,
       });
-      await this.select(this.keptOrFirst('archive'));
+      await this.select(this.kept('archive'));
       this.set({ saved: this.words().savedDeleted });
     });
   }
@@ -641,7 +730,8 @@ export class Store {
       : { kind: tab === 'rooms' ? 'room' : 'group', id };
   }
 
-  private keptOrFirst(tab: Tab): string | undefined {
+  /** The open id of a tab if it still exists; else none, so the table shows. */
+  private kept(tab: Tab): string | undefined {
     const items: readonly { readonly _id: string }[] =
       tab === 'rooms'
         ? this.state.rooms
@@ -649,9 +739,9 @@ export class Store {
           ? this.state.groups
           : tab === 'archive'
             ? this.state.archived
-            : this.entries().map((entry) => entry.workpiece);
+            : [...this.state.workpieces.values()];
     const kept = this.state.selected[tab];
-    return items.some((item) => item._id === kept) ? kept : items[0]?._id;
+    return items.some((item) => item._id === kept) ? kept : undefined;
   }
 
   private changeGrants(change: (grants: readonly Named<Grant>[]) => readonly Named<Grant>[]): void {

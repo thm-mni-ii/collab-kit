@@ -9,6 +9,7 @@ import { CkGroupDetail } from './parts/group.ts';
 import { CkHead } from './parts/head.ts';
 import { CkLegend } from './parts/legend.ts';
 import { CkRoomDetail } from './parts/room.ts';
+import { CkTable } from './parts/table.ts';
 import { CkWorkpieceDetail } from './parts/workpiece.ts';
 
 const elements = {
@@ -22,6 +23,7 @@ const elements = {
   'ck-group-detail': CkGroupDetail,
   'ck-workpiece-detail': CkWorkpieceDetail,
   'ck-archive-detail': CkArchiveDetail,
+  'ck-table': CkTable,
 };
 
 // A page that loads the file twice keeps the first, a second definition would throw.

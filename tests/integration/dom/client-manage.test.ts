@@ -133,10 +133,10 @@ async function fill(element: Management, text: string): Promise<void> {
   await settled(element);
 }
 
-/** Picks the workpiece, or the entry of the archive, of this name in the list. */
+/** Opens the row of this name in the table, be it a workpiece or an entry of the archive. */
 async function pickWorkpiece(element: Management, name: string): Promise<HTMLElement> {
-  const item = (find(rootOf(element), '.item') as HTMLElement[]).find(
-    (each) => each.querySelector('.name')?.textContent?.trim() === name,
+  const item = (find(rootOf(element), 'tr.entry') as HTMLElement[]).find(
+    (each) => each.querySelector('button')?.textContent?.trim() === name,
   );
   if (item === undefined) {
     throw new Error(`no workpiece "${name}"`);
@@ -242,6 +242,7 @@ describe('<ck-management>', () => {
     expect(group).toBeDefined();
 
     await click(element, 'Räume');
+    await click(element, 'Übung 3');
     await give(element, group?._id ?? '');
     await toggle(element, 'Team A', 'edit');
     const scope = { kind: 'room', id: room?._id ?? '' };
@@ -312,8 +313,9 @@ describe('<ck-management>', () => {
     });
 
     const element = await mount(bob);
+    expect(textOf(element)).toContain('Übung 4');
+    await click(element, 'Übung 4');
     const text = textOf(element);
-    expect(text).toContain('Übung 4');
     expect(text).toContain('Entwurf');
     // Archiv covers both the button and the tab.
     for (const absent of ['Raum anlegen', 'Umbenennen', 'Archiv', 'Zugriff der Gruppen']) {
@@ -423,10 +425,11 @@ describe('<ck-management>', () => {
     const element = await mount(alice);
     await click(element, 'Werkstücke');
     const fork = await pickWorkpiece(element, 'Modell, Abzweig');
-    expect(fork.classList.contains('fork')).toBe(true);
+    expect(fork.textContent).toContain('Abzweig');
     expect(textOf(element)).toContain('Abzweig von Modell');
     expect(textOf(element)).toContain('Liegt in keinem Raum.');
 
+    await click(element, 'Zurück zu Werkstücke');
     const item = await pickWorkpiece(element, 'Modell');
     expect(item.textContent).toContain('in einem Raum');
     const text = textOf(element);
@@ -437,10 +440,91 @@ describe('<ck-management>', () => {
     // In the second room too, then out of the first.
     await give(element, second._id);
     expect((await alice.rooms.get(second._id)).workpieces).toContain(workpiece._id);
-    expect(item.textContent).toContain('in 2 Räumen');
+    await click(element, 'Zurück zu Werkstücke');
+    expect(textOf(element)).toContain('in 2 Räumen');
+    await pickWorkpiece(element, 'Modell');
     await click(element, 'Aus dem Raum nehmen');
     expect((await alice.rooms.get(first._id)).workpieces).not.toContain(workpiece._id);
     expect(textOf(element)).not.toContain('Team I');
+  });
+
+  it('jumps from a room to its group and its workpiece and back along the trail', async () => {
+    const room = await alice.rooms.create({ name: 'Kette-Raum' });
+    await alice.workpieces.create({ name: 'Kette-Stück', roomId: room._id });
+    const team = await alice.groups.create({ name: 'Kette-Team' });
+    await alice.grants.set({
+      groupId: team._id,
+      scope: { kind: 'room', id: room._id },
+      rights: ['see'],
+    });
+
+    const element = await mount(alice);
+    await click(element, 'Kette-Raum');
+
+    // The group is one click away, and the tab changes with it.
+    await click(element, 'Kette-Team');
+    expect(button(element, 'Gruppen').getAttribute('aria-selected')).toBe('true');
+    expect(find(rootOf(element), 'nav.trail')).toHaveLength(1);
+
+    // From the group to the room again, by the link in the detail, not by the step of the trail.
+    const links = find(rootOf(element), 'button').filter(
+      (each) => each.textContent?.trim() === 'Kette-Raum',
+    );
+    (links.at(-1) as HTMLButtonElement).click();
+    await settled(element);
+    expect(button(element, 'Räume').getAttribute('aria-selected')).toBe('true');
+    await click(element, 'Kette-Stück');
+    expect(button(element, 'Werkstücke').getAttribute('aria-selected')).toBe('true');
+
+    // Back goes step by step, naming where it leads.
+    await click(element, 'Zurück zu Kette-Raum');
+    expect(button(element, 'Räume').getAttribute('aria-selected')).toBe('true');
+    await click(element, 'Zurück zu Kette-Team');
+    expect(button(element, 'Gruppen').getAttribute('aria-selected')).toBe('true');
+    await click(element, 'Zurück zu Kette-Raum');
+    await click(element, 'Zurück zu Räume');
+    expect(find(rootOf(element), 'tr.entry').length).toBeGreaterThan(0);
+  });
+
+  it('searches, filters with counts, sorts and resets the table', async () => {
+    await alice.rooms.create({ name: 'Tab-Leer' });
+    const full = await alice.rooms.create({ name: 'Tab-Voll' });
+    await alice.workpieces.create({ name: 'Tab-Stück', roomId: full._id });
+
+    const element = await mount(alice);
+    const names = () =>
+      (find(rootOf(element), 'tr.entry') as HTMLElement[]).map((row) =>
+        row.querySelector('button')?.textContent?.trim(),
+      );
+    const search = async (query: string) => {
+      const input = find(rootOf(element), 'input[type=search]')[0] as HTMLInputElement;
+      input.value = query;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await settled(element);
+    };
+
+    // The search narrows by name and says how many are left.
+    await search('Tab-');
+    expect(names()).toEqual(['Tab-Leer', 'Tab-Voll']);
+    expect(textOf(element)).toMatch(/2 von \d+ Treffern/);
+
+    // A filter counts what it would leave and narrows to it.
+    await click(element, 'Filtern nach Werkstücke');
+    await click(element, 'Mit Werkstücken (1)');
+    expect(names()).toEqual(['Tab-Voll']);
+
+    // Resetting takes the search and the filter away; sorting then turns the order round.
+    await click(element, 'Zurücksetzen');
+    expect(names().length).toBeGreaterThan(2);
+    await click(element, 'Sortieren nach Name');
+    await search('Tab-');
+    expect(names()).toEqual(['Tab-Voll', 'Tab-Leer']);
+
+    // Nothing found offers the way back.
+    await search('gibt-es-nicht');
+    expect(textOf(element)).toContain('Nichts gefunden.');
+    await click(element, 'Suche und Filter zurücksetzen');
+    expect(names()).toContain('Tab-Leer');
   });
 
   it('shows the first members of a long group and unfolds the rest on request', async () => {
