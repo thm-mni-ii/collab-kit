@@ -3,12 +3,13 @@
 import { LitElement, css, html, nothing, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 
-import type { Grant, Right } from '../../api.ts';
+import type { Grant, Reference, Right } from '../../api.ts';
 import { person, pseudonym } from '../look/icons.ts';
 import type { Texts } from '../look/texts.ts';
 import { base } from '../look/theme.ts';
 import { RIGHTS } from '../store.ts';
 import { emit } from './events.ts';
+import { goto } from './goto.ts';
 import { wording } from './wording.ts';
 
 /** Puts what is given where the template has {name}, the rest of the text stays as it is. */
@@ -24,6 +25,7 @@ export class CkAccessCard extends LitElement {
     t: { attribute: false },
     heading: { attribute: false },
     headingHint: { attribute: false },
+    headingGoto: { attribute: false },
     subject: { attribute: false },
     where: { attribute: false },
     grant: { attribute: false },
@@ -128,6 +130,8 @@ export class CkAccessCard extends LitElement {
   declare heading: string;
   /** What the heading means, as a tooltip, where it needs saying. */
   declare headingHint: string | undefined;
+  /** Where the heading leads, if it names something that can be opened. */
+  declare headingGoto: Reference | undefined;
   /** Who the sentence is about, and where it holds. */
   declare subject: string;
   declare where: string;
@@ -170,7 +174,13 @@ export class CkAccessCard extends LitElement {
     });
 
     return html`<div class="top">
-        <span class="name" title=${ifDefined(this.headingHint)}>${this.heading}</span>
+        <span class="name" title=${ifDefined(this.headingHint)}>
+          ${
+            this.headingGoto === undefined
+              ? this.heading
+              : goto(this, this.headingGoto.kind, this.headingGoto.id, this.heading)
+          }
+        </span>
         <span class="tag">${t.rightsCount.replace('{n}', `${rights.length}`)}</span>
       </div>
       <div class="chips">${RIGHTS.map((right) => this.chip(right, words))}</div>

@@ -8,6 +8,7 @@ import type { Texts } from '../look/texts.ts';
 import { base } from '../look/theme.ts';
 import { RIGHTS, type Form, type Use } from '../store.ts';
 import { emit } from './events.ts';
+import { goto } from './goto.ts';
 import { wording } from './wording.ts';
 import './head.ts';
 
@@ -102,7 +103,7 @@ export class CkWorkpieceDetail extends LitElement {
           : lies.map(
               (room) =>
                 html`<div class="row">
-                  <span>${room.name}</span>
+                  <span>${goto(this, 'room', room._id, room.name)}</span>
                   <button
                     class="link danger icon"
                     aria-label=${t.takeOut}
@@ -151,8 +152,17 @@ export class CkWorkpieceDetail extends LitElement {
               (grant) =>
                 html`<div class="row">
                   <span
-                    >${nameOf(grant.groupId)}<span class="key"
-                      >${roomOf(grant.scope?.id)}</span
+                    >${
+                      this.groups.some((group) => group._id === grant.groupId)
+                        ? goto(this, 'group', grant.groupId, nameOf(grant.groupId))
+                        : nameOf(grant.groupId)
+                    }<span class="key"
+                      >${
+                        grant.scope !== undefined &&
+                        this.rooms.some((room) => room._id === grant.scope?.id)
+                          ? goto(this, 'room', grant.scope.id, `${roomOf(grant.scope.id)}`)
+                          : roomOf(grant.scope?.id)
+                      }</span
                     ></span
                   >
                   <span class="chips">

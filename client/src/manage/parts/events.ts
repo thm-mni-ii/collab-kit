@@ -21,6 +21,12 @@ export interface PartEvents {
   'ck-workpiece-put-in': { readonly roomId: string; readonly workpieceId: string };
   'ck-member-pick': { readonly person: ActorName };
   'ck-member-dismiss': { readonly actorId: string };
+  'ck-goto': { readonly kind: string; readonly id: string };
+  'ck-table-search': { readonly query: string };
+  'ck-table-sort': { readonly key: string };
+  'ck-table-filter': { readonly key: string; readonly id?: string };
+  'ck-table-reset': undefined;
+  'ck-table-open': { readonly id: string };
 }
 
 type PartEventMap = { readonly [Name in keyof PartEvents]: CustomEvent<PartEvents[Name]> };
