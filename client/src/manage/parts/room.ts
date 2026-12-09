@@ -8,6 +8,7 @@ import type { Texts } from '../look/texts.ts';
 import { base } from '../look/theme.ts';
 import type { Form } from '../store.ts';
 import { emit } from './events.ts';
+import { goto } from './goto.ts';
 import { counted } from './wording.ts';
 import './access-card.ts';
 import './fold.ts';
@@ -107,7 +108,7 @@ export class CkRoomDetail extends LitElement {
     const workpiece = this.workpieces.get(id);
 
     return html`<div class="row">
-      <span>${workpiece?.name ?? id}</span>
+      <span>${workpiece === undefined ? id : goto(this, 'workpiece', id, workpiece.name)}</span>
       <span class="actions">
         ${
           workpiece === undefined
@@ -172,6 +173,7 @@ export class CkRoomDetail extends LitElement {
                   html`<ck-access-card
                     .t=${t}
                     .heading=${nameOf(grant.groupId)}
+                    .headingGoto=${this.groups.some((group) => group._id === grant.groupId) ? { kind: 'group', id: grant.groupId } : undefined}
                     .subject=${nameOf(grant.groupId)}
                     .where=${t.whereHere}
                     .grant=${grant}

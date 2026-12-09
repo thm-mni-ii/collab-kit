@@ -13,10 +13,9 @@ import type {
 import { info, plus } from './look/icons.ts';
 import { textsFor, type Texts } from './look/texts.ts';
 import { base, frame, tokens } from './look/theme.ts';
-import { kindName } from './parts/archive.ts';
 import type { PartEvents } from './parts/events.ts';
-import { roomCount } from './parts/workpiece.ts';
-import { Store, type FormKind, type Tab } from './store.ts';
+import { columnsFor, rowsFor } from './rows.ts';
+import { Store, type FormKind, type Step, type Tab } from './store.ts';
 
 /** What a tool sets, as properties and the lang attribute; the rest lives in the store. */
 export class Management extends LitElement implements ManagementElement {
@@ -98,6 +97,12 @@ export class Management extends LitElement implements ManagementElement {
         void this.store.pick(group, person);
       }
     });
+    this.listen('ck-goto', (ref) => void this.store.goto(ref));
+    this.listen('ck-table-search', ({ query }) => this.store.search(query));
+    this.listen('ck-table-sort', ({ key }) => this.store.sortBy(key));
+    this.listen('ck-table-filter', ({ key, id }) => this.store.filterBy(key, id));
+    this.listen('ck-table-reset', () => this.store.resetView());
+    this.listen('ck-table-open', ({ id }) => void this.store.select(id));
     this.listen('ck-member-dismiss', ({ actorId }) => {
       const group = this.store.group();
       if (group !== undefined) {
@@ -188,26 +193,7 @@ export class Management extends LitElement implements ManagementElement {
             nothing
           : extra === undefined
             ? html`<div class="body">
-                <div class="list">
-                  ${
-                    tab === 'workpieces'
-                      ? this.workpieceList(t)
-                      : tab === 'archive'
-                        ? this.archiveList(t)
-                        : this.listView(t)
-                  }
-                </div>
-                <div class="detail">
-                  ${
-                    tab === 'rooms'
-                      ? this.roomDetail(t)
-                      : tab === 'groups'
-                        ? this.groupDetail(t)
-                        : tab === 'archive'
-                          ? this.archiveDetail(t)
-                          : this.workpieceDetail(t)
-                  }
-                </div>
+                ${this.opened() ? this.detailView(t, labels[tab]) : this.tableView(t)}
               </div>`
             : // What the tab shows the tool puts into its light DOM.
               html`<div class="extra"><slot name=${extra}></slot></div>`
@@ -286,83 +272,98 @@ export class Management extends LitElement implements ManagementElement {
     </div>`;
   }
 
-  /** The rooms or the groups the person sees, and creating one with manage everywhere. */
-  private listView(t: Texts): TemplateResult {
-    const { tab, loaded, mayCreate, selected } = this.store.state;
-    const rooms = tab === 'rooms';
-    const items: readonly { readonly _id: string; readonly name: string }[] = rooms
-      ? this.store.state.rooms
-      : this.store.state.groups;
-
-    return html`
-      ${
-        mayCreate
-          ? rooms
-            ? this.createBlock(t, 'room', t.newRoom, t.roomName)
-            : this.createBlock(t, 'group', t.newGroup, t.groupName)
-          : nothing
-      }
-      <div class="items">
-        ${
-          !loaded
-            ? html`<p class="empty">${t.loading}</p>`
-            : items.length === 0
-              ? html`<p class="empty">${rooms ? t.noRooms : t.noGroups}</p>`
-              : items.map(
-                  (item) =>
-                    html`<button
-                      class="item"
-                      aria-current=${item._id === selected[tab]}
-                      @click=${() => void this.store.select(item._id)}
-                    >
-                      ${item.name}
-                    </button>`,
-                )
-        }
-      </div>
-    `;
+  /** Whether a room, group, workpiece or entry of the shown tab is open instead of the table. */
+  private opened(): boolean {
+    const { store } = this;
+    const { tab } = store.state;
+    return (
+      (tab === 'rooms' && store.room() !== undefined) ||
+      (tab === 'groups' && store.group() !== undefined) ||
+      (tab === 'workpieces' && store.workpiece() !== undefined) ||
+      (tab === 'archive' && store.archiveEntry() !== undefined)
+    );
   }
 
-  /** Every workpiece, forks under their source, and how many rooms each lies in. */
-  private workpieceList(t: Texts): TemplateResult {
+  /** The open one with the way back to the table. */
+  private detailView(t: Texts, label: string): TemplateResult {
+    const { tab, trail } = this.store.state;
+    // Back leads to the step before, or to the table where the trail begins.
+    const before = trail.at(-2);
+    const back = t.back.replace('{tab}', before === undefined ? label : this.store.titleOf(before));
+
+    return html`<div class="detail">
+      <button class="link back" aria-label=${back} @click=${() => void this.store.back()}>
+        ← ${back}
+      </button>
+      ${trail.length > 1 ? this.trailView(t, trail) : nothing}
+      ${
+        tab === 'rooms'
+          ? this.roomDetail(t)
+          : tab === 'groups'
+            ? this.groupDetail(t)
+            : tab === 'archive'
+              ? this.archiveDetail(t)
+              : this.workpieceDetail(t)
+      }
+    </div>`;
+  }
+
+  /** The way taken: earlier steps jump back, the last one is where the person is. */
+  private trailView(t: Texts, trail: readonly Step[]): TemplateResult {
+    return html`<nav class="trail" aria-label=${t.trail}>
+      ${trail.map((step, index) =>
+        index === trail.length - 1
+          ? html`<b>${this.store.titleOf(step)}</b>`
+          : html`<button class="goto" @click=${() => void this.store.jump(index)}>
+                ${this.store.titleOf(step)}
+              </button>
+              <span aria-hidden="true">›</span>`,
+      )}
+    </nav>`;
+  }
+
+  /** The table of the shown tab, with the button to create one above it where the person may. */
+  private tableView(t: Texts): TemplateResult {
     const { store } = this;
-    const { loaded, selected, rooms } = store.state;
-    const entries = store.entries();
+    const { tab, loaded, mayCreate, rooms, groups, workpieces, archived, view } = store.state;
+    const data = { rooms, groups, workpieces, archived };
+    const all = rowsFor(tab, t, data);
     // A workpiece is made by the tool and lies in a room, so both must be there.
     const creates = this.newWorkpiece !== undefined && rooms.length > 0;
+    const none = {
+      rooms: t.noRooms,
+      groups: t.noGroups,
+      workpieces: t.noWorkpiecesAtAll,
+      archive: t.noArchived,
+    }[tab];
 
-    return html`
+    return html`<div class="list">
       ${
-        creates
-          ? this.createBlock(
-              t,
-              'workpiece',
-              t.newWorkpiece,
-              t.workpieceName,
-              rooms.map((room) => ({ value: room._id, label: room.name })),
-            )
-          : nothing
-      }
-      <div class="items">
-        ${
-          !loaded
-            ? html`<p class="empty">${t.loading}</p>`
-            : entries.length === 0
-              ? html`<p class="empty">${t.noWorkpiecesAtAll}</p>`
-              : entries.map(
-                  ({ workpiece, fork }) =>
-                    html`<button
-                      class="item ${fork ? 'fork' : ''}"
-                      aria-current=${workpiece._id === selected.workpieces}
-                      @click=${() => void store.select(workpiece._id)}
-                    >
-                      <span class="name">${workpiece.name}</span>
-                      <span class="sub">${roomCount(t, store.roomsOf(workpiece._id).length)}</span>
-                    </button>`,
+        tab === 'rooms' && mayCreate
+          ? this.createBlock(t, 'room', t.newRoom, t.roomName)
+          : tab === 'groups' && mayCreate
+            ? this.createBlock(t, 'group', t.newGroup, t.groupName)
+            : tab === 'workpieces' && creates
+              ? this.createBlock(
+                  t,
+                  'workpiece',
+                  t.newWorkpiece,
+                  t.workpieceName,
+                  rooms.map((room) => ({ value: room._id, label: room.name })),
                 )
-        }
-      </div>
-    `;
+              : nothing
+      }
+      ${
+        !loaded || all.length === 0
+          ? html`<div class="items"><p class="empty">${loaded ? none : t.loading}</p></div>`
+          : html`<ck-table
+              .t=${t}
+              .columns=${columnsFor(tab, t)}
+              .all=${all}
+              .view=${view[tab]}
+            ></ck-table>`
+      }
+    </div>`;
   }
 
   private workpieceDetail(t: Texts): TemplateResult | typeof nothing {
@@ -385,34 +386,6 @@ export class Management extends LitElement implements ManagementElement {
       .form=${store.state.form}
       .archives=${this.archive === true}
     ></ck-workpiece-detail>`;
-  }
-
-  /** What was archived, newest first, each with its kind and when it went. */
-  private archiveList(t: Texts): TemplateResult {
-    const { loaded, archived, selected } = this.store.state;
-    const when = new Intl.DateTimeFormat(t.locale, { dateStyle: 'medium' });
-
-    return html`<div class="items">
-      ${
-        !loaded
-          ? html`<p class="empty">${t.loading}</p>`
-          : archived.length === 0
-            ? html`<p class="empty">${t.noArchived}</p>`
-            : archived.map(
-                (entry) =>
-                  html`<button
-                    class="item"
-                    aria-current=${entry._id === selected.archive}
-                    @click=${() => void this.store.select(entry._id)}
-                  >
-                    <span class="name">${entry.name}</span>
-                    <span class="sub"
-                      >${kindName(t, entry.kind)} · ${when.format(new Date(entry.archivedAt))}</span
-                    >
-                  </button>`,
-              )
-      }
-    </div>`;
   }
 
   private archiveDetail(t: Texts): TemplateResult | typeof nothing {
@@ -474,6 +447,7 @@ export class Management extends LitElement implements ManagementElement {
       .busy=${store.state.busy}
       .form=${store.state.form}
       .placeName=${(scope: Parameters<Store['placeName']>[0]) => store.placeName(scope)}
+      .known=${(scope: Parameters<Store['knows']>[0]) => store.knows(scope)}
       .archives=${this.archive === true}
     ></ck-group-detail>`;
   }

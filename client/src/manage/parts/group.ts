@@ -30,6 +30,7 @@ export class CkGroupDetail extends LitElement {
     busy: { attribute: false },
     form: { attribute: false },
     placeName: { attribute: false },
+    known: { attribute: false },
   };
 
   static override styles = [
@@ -105,6 +106,8 @@ export class CkGroupDetail extends LitElement {
   /** The open form; for a member it holds the people findPeople gave, when it was more than one. */
   declare form: Form | undefined;
   declare placeName: (scope: Reference | undefined) => string;
+  /** Whether this place can be opened, that is the person sees it. */
+  declare known: (scope: Reference) => boolean;
 
   constructor() {
     super();
@@ -297,6 +300,7 @@ export class CkGroupDetail extends LitElement {
                   html`<ck-access-card
                     .t=${t}
                     .heading=${this.placeName(grant.scope)}
+                    .headingGoto=${grant.scope !== undefined && this.known(grant.scope) ? grant.scope : undefined}
                     .headingHint=${grant.scope === undefined ? t.hintEverywhere : undefined}
                     .subject=${t.thisGroup}
                     .where=${

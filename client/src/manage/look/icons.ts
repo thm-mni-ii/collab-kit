@@ -29,3 +29,4 @@ export const pseudonym = icon(
   svg`<circle cx="8" cy="5.5" r="2.5" stroke-dasharray="2 2" /><path d="M3 13.5c.5-2.5 2.5-4 5-4s4.5 1.5 5 4" stroke-dasharray="2 2" />`,
 );
 export const forward = icon(svg`<path d="M3 8h10M9 4l4 4-4 4" />`);
+export const funnel = icon(svg`<path d="M2.5 3h11L9.5 8.5V13l-3-1.5V8.5z" />`);

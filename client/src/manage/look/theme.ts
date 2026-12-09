@@ -155,6 +155,14 @@ export const base = css`
   .empty + .link {
     margin-top: 8px;
   }
+  .goto {
+    padding: 0;
+    color: var(--accent);
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
   .link.icon {
     padding: 3px 7px;
   }
@@ -325,8 +333,7 @@ export const frame = css`
   .body {
     display: grid;
     flex: 1;
-    grid-template-columns: 240px minmax(0, 1fr);
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
     min-height: 0;
   }
   .extra {
@@ -361,44 +368,39 @@ export const frame = css`
     padding: 8px;
     overflow-y: auto;
   }
+  .list ck-table {
+    flex: 1;
+    min-height: 0;
+    padding: 8px;
+  }
   .detail {
     padding: 12px 16px;
   }
-  @container (max-width: 520px) {
-    .body {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: minmax(0, 40%) minmax(0, 1fr);
-    }
+  .back {
+    margin-bottom: 8px;
   }
-  .tab,
-  .item {
-    padding: 4px 12px;
-    border-radius: calc(var(--radius) - 2px);
+  .trail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 8px;
+    font-size: 12px;
     color: var(--text-muted);
+  }
+  .trail b {
+    font-weight: 500;
+    color: var(--text);
   }
   .tab {
     padding: 6px 14px;
+    color: var(--text-muted);
     border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
   }
   .tab[aria-selected='true'] {
     background: var(--accent);
     border-color: var(--accent);
     color: var(--on-accent);
-  }
-  .item {
-    text-align: left;
-    padding: 6px 10px;
-  }
-  .item[aria-current='true'] {
-    background: var(--surface-alt);
-    color: var(--text);
-  }
-  .item.fork {
-    padding-left: 24px;
-  }
-  .sub {
-    display: block;
-    font-size: 12px;
-    color: var(--text-muted);
   }
 `;
