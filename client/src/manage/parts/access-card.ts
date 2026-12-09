@@ -67,7 +67,7 @@ export class CkAccessCard extends LitElement {
         color: var(--text);
       }
       .chip[aria-pressed='true']::before {
-        content: '\2713 ';
+        content: '\\2713 ';
       }
       .shown {
         display: flex;
