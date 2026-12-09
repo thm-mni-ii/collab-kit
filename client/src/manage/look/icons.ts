@@ -30,3 +30,19 @@ export const pseudonym = icon(
 );
 export const forward = icon(svg`<path d="M3 8h10M9 4l4 4-4 4" />`);
 export const funnel = icon(svg`<path d="M2.5 3h11L9.5 8.5V13l-3-1.5V8.5z" />`);
+
+/** The icons of the tabs, in the sidebar. */
+export const doorway = icon(svg`<path d="M3.5 14V2.5h9V14M2 14h12M10 8.5v.1" />`);
+export const people = icon(
+  svg`<circle cx="6" cy="5.5" r="2.2" /><path d="M2 13c.4-2.2 2-3.5 4-3.5s3.6 1.3 4 3.5M10.5 3.6a2.2 2.2 0 0 1 0 3.8M11.5 9.7c1.5.4 2.3 1.6 2.5 3.3" />`,
+);
+export const sheet = icon(svg`<path d="M4 2h5.5L12.5 5v9H4zM9 2v3.5h3.5M6 8.5h4M6 11h4" />`);
+export const box = icon(svg`<path d="M2 3.5h12V6H2zM3 6v7.5h10V6M6.5 9h3" />`);
+export const apps = icon(svg`<path d="M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z" />`);
+
+export const tabIcons = {
+  rooms: doorway,
+  groups: people,
+  workpieces: sheet,
+  archive: box,
+} as const;

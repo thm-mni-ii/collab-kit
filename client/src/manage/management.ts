@@ -10,7 +10,7 @@ import type {
   Room,
   Workpiece,
 } from '../api.ts';
-import { info, plus } from './look/icons.ts';
+import { apps, info, plus, tabIcons } from './look/icons.ts';
 import { textsFor, type Texts } from './look/texts.ts';
 import { base, frame, tokens } from './look/theme.ts';
 import type { PartEvents } from './parts/events.ts';
@@ -181,23 +181,27 @@ export class Management extends LitElement implements ManagementElement {
       </div>
       <p class="subtitle">${t.intro}</p>
       ${this.infoOpen ? this.infoView(t) : nothing}
-      <div class="bar" role="tablist">
-        ${shown.map((each) => this.tabButton(each, labels[each]))}
-        ${(this.extraTabs ?? []).map((each) => this.extraButton(each.id, each.label))}
+      <div class="layout">
+        <nav class="bar" role="tablist" aria-orientation="vertical">
+          ${shown.map((each) => this.tabButton(each, labels[each]))}
+          ${(this.extraTabs ?? []).map((each) => this.extraButton(each.id, each.label))}
+        </nav>
+        <div class="main">
+          ${failure === undefined ? nothing : html`<p class="error banner" role="alert">${failure}</p>`}
+          ${saved === undefined ? nothing : html`<p class="hint banner" role="status">${saved}</p>`}
+          ${
+            extra === undefined && !shown.includes(tab)
+              ? // Neither an own tab nor one of the tool is left to show.
+                nothing
+              : extra === undefined
+                ? html`<div class="body">
+                    ${this.opened() ? this.detailView(t, labels[tab]) : this.tableView(t)}
+                  </div>`
+                : // What the tab shows the tool puts into its light DOM.
+                  html`<div class="extra"><slot name=${extra}></slot></div>`
+          }
+        </div>
       </div>
-      ${failure === undefined ? nothing : html`<p class="error banner" role="alert">${failure}</p>`}
-      ${saved === undefined ? nothing : html`<p class="hint banner" role="status">${saved}</p>`}
-      ${
-        extra === undefined && !shown.includes(tab)
-          ? // Neither an own tab nor one of the tool is left to show.
-            nothing
-          : extra === undefined
-            ? html`<div class="body">
-                ${this.opened() ? this.detailView(t, labels[tab]) : this.tableView(t)}
-              </div>`
-            : // What the tab shows the tool puts into its light DOM.
-              html`<div class="extra"><slot name=${extra}></slot></div>`
-      }
     </div>`;
   }
 
@@ -226,7 +230,7 @@ export class Management extends LitElement implements ManagementElement {
       aria-selected=${this.store.state.extra === undefined && this.store.state.tab === tab}
       @click=${() => void this.store.show(tab)}
     >
-      ${label}
+      ${tabIcons[tab]} ${label}
     </button>`;
   }
 
@@ -238,7 +242,7 @@ export class Management extends LitElement implements ManagementElement {
       aria-selected=${this.store.state.extra === id}
       @click=${() => this.store.showExtra(id)}
     >
-      ${label}
+      ${apps} ${label}
     </button>`;
   }
 
