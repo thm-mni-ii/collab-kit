@@ -313,6 +313,11 @@ export const frame = css`
     font-size: 13px;
     color: var(--text-muted);
   }
+  /* Without a subtitle the title keeps its distance to what follows. */
+  .title + .more,
+  .title + .layout {
+    margin-top: 14px;
+  }
   .more {
     display: grid;
     flex: none;
