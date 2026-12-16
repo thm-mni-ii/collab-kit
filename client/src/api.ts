@@ -767,6 +767,10 @@ export interface ManagementOptions {
   archiveDelete: boolean | undefined;
   /** Tabs of the tool after the own ones, each showing the slot of its id; left out, none. */
   extraTabs: readonly ManagementTab[] | undefined;
+  /** The line under the title; empty, there is none; left out, the one of the element. */
+  intro: string | undefined;
+  /** Whether the info button and its explanation are offered; left out, they are. */
+  info: boolean | undefined;
 }
 
 /** An own tab of <ck-management>. */
