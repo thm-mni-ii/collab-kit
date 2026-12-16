@@ -779,6 +779,23 @@ describe('<ck-management>', () => {
     expect(textOf(element)).not.toContain('Altraum');
   });
 
+  it('takes the subtitle and leaves out the info box as the tool says', async () => {
+    const subtitle = (element: Management) => find(rootOf(element), '.subtitle')[0]?.textContent;
+    const infoButton = (element: Management) => find(rootOf(element), 'button.info')[0];
+
+    const plain = await mount(alice);
+    expect(subtitle(plain)).toContain('welche Gruppe in welchem Raum');
+    expect(infoButton(plain)).toBeDefined();
+
+    const own = await mount(alice, { intro: 'Set up your course.' });
+    expect(subtitle(own)).toBe('Set up your course.');
+
+    const bare = await mount(alice, { intro: '', info: false });
+    expect(subtitle(bare)).toBeUndefined();
+    expect(infoButton(bare)).toBeUndefined();
+    expect(find(rootOf(bare), 'h1')).toHaveLength(1);
+  });
+
   it('shows on reload a room the tool created elsewhere', async () => {
     const element = await mount(alice);
     await alice.rooms.create({ name: 'Von außen' });

@@ -27,6 +27,8 @@ export class Management extends LitElement implements ManagementElement {
     extraTabs: { attribute: false },
     archive: { attribute: false },
     archiveDelete: { attribute: false },
+    intro: { attribute: false },
+    info: { attribute: false },
     language: { attribute: 'lang' },
     infoOpen: { state: true },
   };
@@ -40,6 +42,8 @@ export class Management extends LitElement implements ManagementElement {
   declare extraTabs: ManagementOptions['extraTabs'];
   declare archive: ManagementOptions['archive'];
   declare archiveDelete: ManagementOptions['archiveDelete'];
+  declare intro: ManagementOptions['intro'];
+  declare info: ManagementOptions['info'];
   /** The lang attribute; left out, the one of the page counts. */
   declare language: string | undefined;
   /** Whether the longer explanation under the title is shown. */
@@ -160,6 +164,8 @@ export class Management extends LitElement implements ManagementElement {
     const { t } = this;
     const { tab, extra, failure, saved } = this.store.state;
     const shown = this.store.shownTabs();
+    const intro = this.intro ?? t.intro;
+    const explains = this.info !== false;
     const labels: Record<Tab, string> = {
       rooms: t.rooms,
       groups: t.groups,
@@ -170,17 +176,21 @@ export class Management extends LitElement implements ManagementElement {
     return html`<div class="frame">
       <div class="title">
         <h1>${t.title}</h1>
-        <button
-          class="info"
-          aria-label=${t.infoToggle}
-          aria-expanded=${this.infoOpen}
-          @click=${() => (this.infoOpen = !this.infoOpen)}
-        >
-          ${info}
-        </button>
+        ${
+          explains
+            ? html`<button
+                class="info"
+                aria-label=${t.infoToggle}
+                aria-expanded=${this.infoOpen}
+                @click=${() => (this.infoOpen = !this.infoOpen)}
+              >
+                ${info}
+              </button>`
+            : nothing
+        }
       </div>
-      <p class="subtitle">${t.intro}</p>
-      ${this.infoOpen ? this.infoView(t) : nothing}
+      ${intro === '' ? nothing : html`<p class="subtitle">${intro}</p>`}
+      ${explains && this.infoOpen ? this.infoView(t) : nothing}
       <div class="layout">
         <nav class="bar" role="tablist" aria-orientation="vertical">
           ${shown.map((each) => this.tabButton(each, labels[each]))}
